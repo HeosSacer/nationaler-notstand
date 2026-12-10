@@ -136,5 +136,12 @@ class HeadlineTest(unittest.TestCase):
         self.assertEqual(headline(pts, "down", "yearly"), "−20 % seit dem Hoch 2020")
 
 
+class YearBackTest(unittest.TestCase):
+    def test_year_back(self):
+        from fetch.compare import year_back
+        self.assertEqual(year_back(date(2025, 3, 1)), date(2024, 3, 1))
+        self.assertEqual(year_back(date(2024, 2, 29)), date(2023, 2, 28))
+
+
 if __name__ == "__main__":
     unittest.main()

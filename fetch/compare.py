@@ -34,7 +34,7 @@ def fmt_period(period):
     return period
 
 
-def _year_back(day):
+def year_back(day):
     try:
         return day.replace(year=day.year - 1)
     except ValueError:  # 29 February
@@ -48,7 +48,7 @@ def year_ago_pair(points):
     latest = points[-1]
     period = latest[0]
     if len(period) == 10:
-        target = _year_back(date.fromisoformat(period))
+        target = year_back(date.fromisoformat(period))
         best = None
         for other, value in points:
             gap = abs((date.fromisoformat(other) - target).days)
@@ -74,7 +74,7 @@ def rolling_pair(points, days=30):
     if not points:
         return None
     end = date.fromisoformat(points[-1][0])
-    prev_end = _year_back(end)
+    prev_end = year_back(end)
 
     def mean(last_day):
         first = last_day - timedelta(days=days)
