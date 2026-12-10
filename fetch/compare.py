@@ -13,7 +13,10 @@ def de(value, decimals=1):
 
 
 def signed(value, decimals=1):
-    return ("+" if value >= 0 else MINUS) + de(abs(value), decimals)
+    text = de(abs(value), decimals)
+    if not text.strip("0,."):
+        return text  # rounds to zero: no sign
+    return ("+" if value > 0 else MINUS) + text
 
 
 def fmt_period(period):
@@ -109,6 +112,17 @@ def alert_level(directions):
             "better": better, "same": same, "total": len(counted)}
 
 
+def _ordinal(period):
+    """Step number of a yearly, quarterly or monthly period; consecutive periods differ by 1."""
+    if "-Q" in period:
+        year, quarter = period.split("-Q")
+        return int(year) * 4 + int(quarter)
+    if len(period) == 7:
+        year, month = period.split("-")
+        return int(year) * 12 + int(month)
+    return int(period[:4])
+
+
 def headline(points, worse, frequency, decimals=1, suffix="", projection=None, comp=None):
     """The first statement from a fixed list that the series makes true."""
     if projection:
@@ -122,27 +136,30 @@ def headline(points, worse, frequency, decimals=1, suffix="", projection=None, c
 
     if frequency != "daily":
         # 1. Distance from the best value (low when rising is bad, peak when falling is bad).
-        best_period, best = (min if up else max)(points, key=lambda p: p[1])
+        best_period, best = (min if up else max)(reversed(points), key=lambda p: p[1])
         if best_period != latest_period:
             label = "Tief" if up else "Hoch"
-            if rate and abs(latest - best) >= 0.5:
+            if rate and abs(latest - best) >= max(0.5, 10 ** -decimals):
                 return f"{signed(latest - best, decimals)} Prozentpunkte seit dem {label} {fmt_period(best_period)}"
             if not rate and best > 0 and abs(latest - best) / best >= 0.10:
                 return f"{signed((latest - best) / best * 100, 0)} % seit dem {label} {fmt_period(best_period)}"
 
-        # 2. Worst value for at least five years.
-        word = "Höchster" if up else "Niedrigster"
-        first_year, latest_year = int(points[0][0][:4]), int(latest_period[:4])
-        beaten = [p for p, v in points[:-1] if (v >= latest if up else v <= latest)]
-        if not beaten and latest_year - first_year >= 5:
-            return f"{word} Wert seit {first_year}"
-        if beaten and latest_year - int(beaten[-1][:4]) >= 5:
-            return f"{word} Wert seit {beaten[-1][:4]}"
+        # 2. Worst value for at least five years, only while the latest point is worsening.
+        worsened = len(points) >= 2 and (latest > points[-2][1] if up else latest < points[-2][1])
+        if worsened:
+            word = "Höchster" if up else "Niedrigster"
+            first_year, latest_year = int(points[0][0][:4]), int(latest_period[:4])
+            beaten = [p for p, v in points[:-1] if (v >= latest if up else v <= latest)]
+            if not beaten and latest_year - first_year >= 5:
+                return f"{word} Wert seit {first_year}"
+            if beaten and latest_year - int(beaten[-1][:4]) >= 5:
+                return f"{word} Wert seit {beaten[-1][:4]}"
 
         # 3. Streak of worsening steps at the end.
         streak = 0
         for i in range(len(points) - 1, 0, -1):
-            if points[i][1] != points[i - 1][1] and (points[i][1] > points[i - 1][1]) == up:
+            if (points[i][1] != points[i - 1][1] and (points[i][1] > points[i - 1][1]) == up
+                    and _ordinal(points[i][0]) - _ordinal(points[i - 1][0]) == 1):
                 streak += 1
             else:
                 break
@@ -151,6 +168,8 @@ def headline(points, worse, frequency, decimals=1, suffix="", projection=None, c
 
     # 4. Plain change against a year ago.
     if comp:
+        if comp["direction"] == "same":
+            return "Unverändert ggü. Vorjahr"
         new, old = comp["latest"][1], comp["previous"][1]
         if rate:
             return f"{signed(new - old, decimals)} Prozentpunkte ggü. Vorjahr"

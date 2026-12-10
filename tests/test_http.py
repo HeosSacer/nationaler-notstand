@@ -1,3 +1,4 @@
+import http.client
 import io
 import unittest
 import urllib.error
@@ -41,6 +42,41 @@ class GetJsonTest(unittest.TestCase):
 
         get_json("http://x", headers={"x-key": "k"}, opener=opener)
         self.assertEqual(seen["X-key"], "k")  # urllib capitalises header names
+
+    def test_retries_connection_reset(self):
+        calls = []
+
+        def opener(req, timeout):
+            calls.append(1)
+            if len(calls) == 1:
+                raise ConnectionResetError("reset")
+            if len(calls) == 2:
+                raise http.client.RemoteDisconnected("closed")
+            return io.BytesIO(b"{}")
+
+        self.assertEqual(get_json("http://x", opener=opener, sleep=lambda s: None), {})
+        self.assertEqual(len(calls), 3)
+
+    def test_client_error_is_not_retried(self):
+        calls = []
+
+        def opener(req, timeout):
+            calls.append(1)
+            raise urllib.error.HTTPError("http://x", 404, "Not Found", {}, None)
+
+        with self.assertRaises(FetchError):
+            get_json("http://x", opener=opener, sleep=lambda s: None)
+        self.assertEqual(len(calls), 1)
+
+    def test_backoff_doubles(self):
+        waits = []
+
+        def opener(req, timeout):
+            raise urllib.error.URLError("down")
+
+        with self.assertRaises(FetchError):
+            get_json("http://x", opener=opener, sleep=waits.append)
+        self.assertEqual(waits, [2.0, 4.0])
 
 
 if __name__ == "__main__":

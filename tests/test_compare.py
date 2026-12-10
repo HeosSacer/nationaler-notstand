@@ -16,6 +16,11 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(signed(3.0), "+3,0")
         self.assertEqual(signed(-18.77, 0), "−19")
 
+    def test_signed_rounding_to_zero(self):
+        self.assertEqual(signed(0.01), "0,0")
+        self.assertEqual(signed(-0.04), "0,0")
+        self.assertEqual(signed(0.4, 0), "0")
+
     def test_fmt_period(self):
         self.assertEqual(fmt_period("2017-11"), "11/2017")
         self.assertEqual(fmt_period("2021-Q3"), "Q3/2021")
@@ -113,6 +118,22 @@ class HeadlineTest(unittest.TestCase):
 
     def test_empty(self):
         self.assertIsNone(headline([], "up", "yearly"))
+
+    def test_record_needs_latest_to_worsen(self):
+        pts = [["2010", 50.0], ["2018", 40.0], ["2026", 30.0]]
+        self.assertEqual(headline(pts, "up", "yearly"), "Aktuell 30,0")
+
+    def test_streak_needs_consecutive_periods(self):
+        pts = [["2020-01", 100.0], ["2021-01", 101.0], ["2022-01", 102.0], ["2023-01", 103.0]]
+        self.assertEqual(headline(pts, "up", "monthly"), "Aktuell 103,0")
+
+    def test_unchanged_fallback(self):
+        pts = [["2025", 100.0], ["2026", 100.2]]
+        self.assertEqual(headline(pts, "up", "yearly", comp=comparison(pts, "up")), "Unverändert ggü. Vorjahr")
+
+    def test_peak_uses_latest_tie(self):
+        pts = [["2015", 100.0], ["2020", 100.0], ["2026", 80.0]]
+        self.assertEqual(headline(pts, "down", "yearly"), "−20 % seit dem Hoch 2020")
 
 
 if __name__ == "__main__":
