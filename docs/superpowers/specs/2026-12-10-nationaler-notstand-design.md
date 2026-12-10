@@ -112,7 +112,8 @@ the two labelled substitutes above are the honest replacements.
   templates, each checked against the series: "−X % seit dem Hoch MM/YYYY",
   "N Perioden in Folge gestiegen/gefallen", "höchster/niedrigster Wert seit
   YYYY", "Prognose YYYY: X". If none applies, the headline states the change
-  against last year.
+  against last year. Daily topics use only the year-ago change (daily data is
+  too noisy for the other templates).
 
 ## Data format
 
@@ -156,11 +157,14 @@ checked with the dataviz validator.
 
 - Each topic runs on its own; one failure never stops the others.
 - Before writing, `validate.py` checks: periods ascending, numeric values,
-  per-topic plausible range, newest period not older than 2× the topic's
-  cadence, and no jump > 50 % against the previous run's value for the same
-  period. A failed check keeps the previous file and records `error`.
-- `stale` is set when the newest period is older than 2× the cadence; the card
-  and row show „veraltet“. Stale topics still count in the level.
+  per-topic plausible range, and no jump > 50 % against the previous run's
+  value for the same period (values below 1 skip the jump check). A failed
+  check keeps the previous file and records `error`. Age is not a rejection
+  reason; it only sets `stale`.
+- `stale` is set when the newest period is older than the topic's
+  `stale_after_days` (daily 7, monthly 120, quarterly 270, yearly 900: Eurostat
+  publishes yearly data with up to two years' delay); the card and row show
+  „veraltet“. Stale topics still count in the level.
 - The page renders each topic independently; a missing file shows „Daten
   gerade nicht verfügbar“ with the source link.
 - A failed workflow emails the repo owner (GitHub default).
