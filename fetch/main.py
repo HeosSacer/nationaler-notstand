@@ -13,26 +13,47 @@ SPARK_POINTS = {"daily": 30, "monthly": 60, "quarterly": 24, "yearly": 30}
 TOPIC_KEYS = ("id", "group", "title", "unit", "frequency", "worse", "suffix", "decimals", "label", "source")
 
 
+def meta(topic):
+    return {key: getattr(topic, key) for key in TOPIC_KEYS}
+
+
 def load(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        doc = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         return None
+    return doc if isinstance(doc, dict) else None
 
 
 def write(path, doc):
-    path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def main_points(doc):
-    return doc["series"][0]["points"] if doc and doc.get("series") else []
+    series = doc.get("series") if doc else None
+    if isinstance(series, list) and series and isinstance(series[0], dict):
+        return series[0].get("points") or []
+    return []
+
+
+ANY = (float("-inf"), float("inf"))
+
+
+def check_fetched(topic, fetched, old):
+    errors = validate.check(fetched.series[0]["points"], topic.value_range, main_points(old))
+    for extra in fetched.series[1:]:
+        errors += [f"{extra['name']}: {e}" for e in validate.check(extra["points"], ANY)]
+    return errors
 
 
 def build(topic, fetched, now, today):
     points = fetched.series[0]["points"]
     comp = compare.comparison(points, topic.worse, fetched.pair)
     projection = next((s["points"] for s in fetched.series if s["kind"] == "projection"), None)
-    doc = {key: getattr(topic, key) for key in TOPIC_KEYS}
+    doc = meta(topic)
     doc.update(series=fetched.series, facts=fetched.facts, comparison=comp,
                headline=compare.headline(points, topic.worse, topic.frequency, topic.decimals,
                                          topic.suffix, projection, comp),
@@ -46,13 +67,13 @@ def run_topic(topic, out_dir, now, today):
     old = load(path)
     try:
         fetched = topic.fetch()
-        errors = validate.check(fetched.series[0]["points"], topic.value_range, main_points(old))
+        errors = check_fetched(topic, fetched, old)
         if errors:
             raise ValueError("; ".join(errors))
         doc = build(topic, fetched, now, today)
     except Exception as exc:  # one broken source must never stop the others
-        doc = old or {**{key: getattr(topic, key) for key in TOPIC_KEYS}, "series": [], "facts": [],
-                      "comparison": None, "headline": None, "last_ok": None}
+        doc = {"series": [], "facts": [], "comparison": None, "headline": None, "last_ok": None,
+               **(old or {}), **meta(topic)}
         doc.update(fetched_at=now, error=f"{type(exc).__name__}: {exc}"[:300],
                    stale=validate.is_stale(main_points(doc), topic.stale_after_days, today))
     write(path, doc)
@@ -88,7 +109,11 @@ def run(out_dir, topics, today=None, now=None, env=os.environ, only=None):
     for topic in enabled:
         if not only or topic.id in only:
             run_topic(topic, out_dir, now, today)
-    docs = [d for d in (load(out_dir / f"{t.id}.json") for t in enabled) if d]
+    docs = []
+    for topic in enabled:
+        doc = load(out_dir / f"{topic.id}.json")
+        if doc:
+            docs.append({**doc, **meta(topic)})
     index = build_index(docs, now)
     write(out_dir / "index.json", index)
     return index

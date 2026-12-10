@@ -19,7 +19,10 @@ def altenquotient():
     actual = eurostat.series("demo_pjanind", {"geo": "DE", "indic_de": "OLDDEP1", "sinceTimePeriod": "1995"})
     projection = eurostat.series("proj_23ndbi", {"geo": "DE", "indic_de": "OLDDEP1", "projection": "BSL",
                                                  "sinceTimePeriod": actual[-1][0], "untilTimePeriod": "2070"})
-    projection = [actual[-1]] + [p for p in projection if p[0] > actual[-1][0]]
+    future = [p for p in projection if p[0] > actual[-1][0]]
+    if not future:
+        raise ValueError("Projektion proj_23ndbi lieferte keine Jahre nach " + actual[-1][0])
+    projection = [actual[-1]] + future
     return Fetched(series=[{"name": "Ist", "kind": "actual", "points": actual},
                            {"name": "Projektion", "kind": "projection", "points": projection}])
 

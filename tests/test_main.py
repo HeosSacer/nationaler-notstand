@@ -84,6 +84,35 @@ class RunTest(unittest.TestCase):
         run(self.out, topics, today=TODAY, now=T1, env={})
         index = run(self.out, topics, today=TODAY, now=T2, env={}, only={"a"})
         self.assertEqual([t["id"] for t in index["topics"]], ["a", "b"])
+        self.assertEqual(self.read("a.json")["fetched_at"], T2)
+        self.assertEqual(self.read("b.json")["fetched_at"], T1)
+
+    def test_bad_old_file_does_not_abort_the_run(self):
+        (self.out / "a.json").write_text("[1, 2, 3]", encoding="utf-8")
+        (self.out / "b.json").write_text('{"id": "b", "group": "Gibt es nicht", "series": 5}', encoding="utf-8")
+        index = run(self.out, [topic("a", down), topic("b", down), topic("c", good)], today=TODAY, now=T1, env={})
+        self.assertEqual([t["id"] for t in index["topics"]], ["a", "b", "c"])
+        self.assertEqual(self.read("b.json")["group"], "Wirtschaft")
+        self.assertTrue((self.out / "index.json").exists())
+
+    def test_failure_refreshes_metadata_from_catalogue(self):
+        run(self.out, [topic("a", good)], today=TODAY, now=T1, env={})
+        renamed = topic("a", down)
+        renamed.title, renamed.label = "Neuer Titel", "Ersatzgröße"
+        index = run(self.out, [renamed], today=TODAY, now=T2, env={})
+        self.assertEqual((index["topics"][0]["title"], index["topics"][0]["label"]), ("Neuer Titel", "Ersatzgröße"))
+        self.assertEqual(self.read("a.json")["series"][0]["points"][-1], ["2026", 120.0])
+
+    def test_secondary_series_is_validated(self):
+        def broken():
+            fetched = good()
+            fetched.series.append({"name": "Projektion", "kind": "projection", "points": [["2030", float("nan")]]})
+            return fetched
+
+        run(self.out, [topic("a", broken)], today=TODAY, now=T1, env={})
+        doc = self.read("a.json")
+        self.assertIn("Projektion: kein Zahlenwert", doc["error"])
+        self.assertEqual(doc["series"], [])
 
 
 if __name__ == "__main__":
