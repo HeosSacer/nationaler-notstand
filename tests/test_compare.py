@@ -116,6 +116,25 @@ class HeadlineTest(unittest.TestCase):
         comp = comparison(pts, "up", (["2026-12-09", 110.0], ["2025-12-09", 100.0]))
         self.assertEqual(headline(pts, "up", "daily", comp=comp), "+10,0 % ggü. Vorjahr")
 
+    def test_improving_topic_states_the_year_ago_change(self):
+        pts = [["2021", 164646.0], ["2024", 217277.0], ["2025", 212335.0]]
+        comp = comparison(pts, "up")
+        self.assertEqual(comp["direction"], "better")
+        self.assertEqual(headline(pts, "up", "yearly", 0, "", comp=comp), "−2,3 % ggü. Vorjahr")
+
+    def test_projection_still_wins_over_improving(self):
+        pts = [["2024", 40.0], ["2025", 35.9]]
+        comp = comparison(pts, "up")
+        self.assertEqual(comp["direction"], "better")
+        self.assertEqual(headline(pts, "up", "yearly", 1, "", [["2025", 35.9], ["2070", 50.2]], comp),
+                         "Prognose 2070: 50,2")
+
+    def test_worsening_topic_keeps_the_long_term_rules(self):
+        pts = [["2021", 164646.0], ["2024", 200000.0], ["2025", 212335.0]]
+        comp = comparison(pts, "up")
+        self.assertEqual(comp["direction"], "worse")
+        self.assertEqual(headline(pts, "up", "yearly", 0, "", comp=comp), "+29 % seit dem Tief 2021")
+
     def test_empty(self):
         self.assertIsNone(headline([], "up", "yearly"))
 

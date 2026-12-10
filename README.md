@@ -6,8 +6,11 @@ wissenschaftlichen Quelle und ist mit Quelle und Datum verlinkt.
 
 ## So funktioniert es
 
-- `fetch/` holt jeden Morgen um 05:00 UTC alle Themen (GitHub Action `fetch`), prüft sie und
+- `fetch/` holt jeden Morgen gegen 05:00 UTC (05:17) alle Themen (GitHub Action `fetch`), prüft sie und
   schreibt `web/data/*.json`. Fällt eine Quelle aus, bleiben die letzten guten Daten stehen.
+- Überarbeitet eine Quelle ihre Historie um mehr als 50 %, lehnt die Plausibilitätsprüfung die neuen
+  Daten ab und behält die alte Datei. Um die Revision zu übernehmen, `web/data/<id>.json` in einem
+  Pull Request löschen; der nächste Lauf schreibt das Thema neu.
 - `web/` ist eine statische Seite ohne Build-Schritt; sie liest nur `web/data/`.
 - Die Notstandsstufe ist der Anteil der Themen, die schlechter sind als vor einem Jahr.
 - Handgepflegte Jahreswerte (Rente, Kriminalstatistik) stehen in `manual/*.csv`, mit Quelle pro Zeile.

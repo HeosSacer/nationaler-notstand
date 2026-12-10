@@ -25,6 +25,17 @@ def topic(id, fetch, group="Wirtschaft", needs=None):
                  value_range=(0, 1000), stale_after_days=900, fetch=fetch, needs=needs)
 
 
+def daily_topic(id, fetch):
+    return Topic(id=id, group="Energie", title=id.title(), unit="€/MWh", frequency="daily", worse="up",
+                 source={"name": "Test", "dataset": "t", "url": "https://example.org", "license": "CC BY 4.0"},
+                 value_range=(-500, 1500), stale_after_days=7, fetch=fetch)
+
+
+def thirty_day_mean(pair):
+    points = [["2026-12-08", 41.0], ["2026-12-09", 39.0]]
+    return lambda: Fetched(series=[{"name": "", "kind": "actual", "points": points}], pair=pair, window_days=30)
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -103,6 +114,27 @@ class RunTest(unittest.TestCase):
         index = run(self.out, [renamed], today=TODAY, now=T2, env={})
         self.assertEqual((index["topics"][0]["title"], index["topics"][0]["label"]), ("Neuer Titel", "Ersatzgröße"))
         self.assertEqual(self.read("a.json")["series"][0]["points"][-1], ["2026", 120.0])
+
+    def test_window_topic_compares_its_pair_and_says_so(self):
+        pair = (["2026-12-09", 40.0], ["2025-12-09", 50.0])
+        index = run(self.out, [daily_topic("p", thirty_day_mean(pair))], today=TODAY, now=T1, env={})
+        row = index["topics"][0]
+        self.assertEqual(row["window_days"], 30)
+        self.assertEqual(row["latest"], ["2026-12-09", 40.0])
+        self.assertEqual(row["previous"], ["2025-12-09", 50.0])
+        self.assertEqual(row["direction"], "better")
+        self.assertEqual(self.read("p.json")["comparison"]["window_days"], 30)
+
+    def test_window_topic_without_pair_does_not_fall_back_to_single_days(self):
+        index = run(self.out, [daily_topic("p", thirty_day_mean(None))], today=TODAY, now=T1, env={})
+        row = index["topics"][0]
+        self.assertIsNone(row["direction"])
+        self.assertIsNone(row["window_days"])
+        self.assertIsNone(self.read("p.json")["comparison"])
+
+    def test_topic_without_window_has_no_window_days(self):
+        index = run(self.out, [topic("a", good)], today=TODAY, now=T1, env={})
+        self.assertIsNone(index["topics"][0]["window_days"])
 
     def test_secondary_series_is_validated(self):
         def broken():

@@ -51,7 +51,12 @@ def check_fetched(topic, fetched, old):
 
 def build(topic, fetched, now, today):
     points = fetched.series[0]["points"]
-    comp = compare.comparison(points, topic.worse, fetched.pair)
+    if fetched.window_days and not fetched.pair:
+        comp = None  # a window topic never falls back to comparing single days
+    else:
+        comp = compare.comparison(points, topic.worse, fetched.pair)
+    if comp and fetched.window_days:
+        comp["window_days"] = fetched.window_days
     projection = next((s["points"] for s in fetched.series if s["kind"] == "projection"), None)
     doc = meta(topic)
     doc.update(series=fetched.series, facts=fetched.facts, comparison=comp,
@@ -89,6 +94,7 @@ def summary(doc):
             "latest": comp["latest"] if comp else (points[-1] if points else None),
             "previous": comp["previous"] if comp else None,
             "direction": comp["direction"] if comp else None,
+            "window_days": comp.get("window_days") if comp else None,
             "stale": doc.get("stale", True), "error": doc.get("error"),
             "spark": points[-SPARK_POINTS.get(doc.get("frequency"), 30):]}
 

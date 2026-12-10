@@ -53,9 +53,13 @@ function renderList(index) {
     if (!topics.length) continue;
     rows.push(`<tr class="grp"><td colspan="5">${esc(g)}</td></tr>`);
     for (const t of topics) {
-      const cell = (pair) => (pair ? `${esc(val(pair, t))}<span class="sub">${esc(fmtPeriod(pair[0]))}</span>` : '–');
+      // A 30-day mean says so; every other value names its single period.
+      const period = (pair) => (t.window_days ? `Ø ${t.window_days} Tage bis ${fmtPeriod(pair[0])}` : fmtPeriod(pair[0]));
+      const cell = (pair) => (pair ? `${esc(val(pair, t))}<span class="sub">${esc(period(pair))}</span>` : '–');
       // The year-ago column is hidden on phones, so the current value repeats it as a small line.
-      const ago = t.previous ? `<span class="sub ago">Vor 1 Jahr: ${esc(val(t.previous, t))}</span>` : '';
+      const ago = t.previous
+        ? `<span class="sub ago">Vor 1 Jahr: ${esc(val(t.previous, t))}${t.window_days ? ` (${esc(period(t.previous))})` : ''}</span>`
+        : '';
       rows.push(`<tr>
         <td><a href="#t-${esc(t.id)}">${esc(t.title)}</a>${t.stale ? '<span class="sub">veraltet</span>' : ''}</td>
         <td>${t.spark?.length > 1 ? sparkline(t.spark) : ''}</td>

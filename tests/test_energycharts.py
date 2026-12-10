@@ -93,6 +93,7 @@ class StrommixTest(unittest.TestCase):
         self.assertEqual(asked, [f"{energycharts.BASE}?country=de&start=2025-11-03&end=2025-12-02",
                                  f"{energycharts.BASE}?country=de&start=2024-11-03&end=2024-12-02"])
         self.assertEqual(fetched.pair, (["2025-12-02", 30.0], ["2024-12-02", 50.0]))
+        self.assertEqual(fetched.window_days, 30)
         self.assertEqual(fetched.series[0]["kind"], "actual")
         self.assertEqual(fetched.series[0]["points"][-1], ["2025-12-02", 30.0])
         self.assertEqual(len(fetched.series[0]["points"]), 30)

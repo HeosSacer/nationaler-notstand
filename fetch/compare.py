@@ -134,7 +134,9 @@ def headline(points, worse, frequency, decimals=1, suffix="", projection=None, c
     rate = suffix.strip() == "%"
     latest_period, latest = points[-1]
 
-    if frequency != "daily":
+    # Rules 1-3 describe a long-term worsening, so a topic that improved against a year ago skips them.
+    improving = bool(comp) and comp["direction"] == "better"
+    if frequency != "daily" and not improving:
         # 1. Distance from the best value (low when rising is bad, peak when falling is bad).
         best_period, best = (min if up else max)(reversed(points), key=lambda p: p[1])
         if best_period != latest_period:

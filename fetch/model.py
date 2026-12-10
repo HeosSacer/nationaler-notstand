@@ -8,6 +8,7 @@ class Fetched:
     series: list                     # [{"name", "kind", "points"}]; series[0] is the main actual series
     pair: Optional[tuple] = None     # (latest, previous) when not derived from series[0]
     facts: list = field(default_factory=list)  # [["Rentenniveau 2025", "48,0 %"], ...]
+    window_days: Optional[int] = None  # `pair` compares means over this many days (None: single periods)
 
 
 @dataclass

@@ -94,4 +94,4 @@ def strommix(today=None, get=get_json):
     pair = None
     if prev_share is not None:
         pair = ([end.isoformat(), now_share], [prev_end.isoformat(), prev_share])
-    return Fetched(series=[share] + stacks, pair=pair)
+    return Fetched(series=[share] + stacks, pair=pair, window_days=30)

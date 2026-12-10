@@ -19,6 +19,12 @@ class CheckTest(unittest.TestCase):
         errors = check([["2025", float("nan")], ["2026", "x"]], (0, 10))
         self.assertTrue(any(e.startswith("kein Zahlenwert bei 2025") for e in errors))
 
+    def test_infinity_is_not_a_number(self):
+        for bad in (float("inf"), float("-inf")):
+            with self.subTest(bad):
+                errors = check([["2025", bad]], (float("-inf"), float("inf")))
+                self.assertIn("kein Zahlenwert bei 2025", errors)
+
     def test_range(self):
         self.assertEqual(check([["2025", 1.0], ["2026", 50.0]], (0, 10)), ["Wert außerhalb 0 bis 10 bei 2026"])
 

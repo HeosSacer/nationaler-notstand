@@ -38,7 +38,8 @@ def bildung_herkunft():
 
 def strompreis():
     points = smard.daily(4169, since_year=2019)
-    return Fetched(series=[{"name": "", "kind": "actual", "points": points}], pair=rolling_pair(points, 30))
+    return Fetched(series=[{"name": "", "kind": "actual", "points": points}], pair=rolling_pair(points, 30),
+                   window_days=30)
 
 
 SMARD = {"name": "SMARD (Bundesnetzagentur)", "dataset": "Großhandelspreis DE/LU", "license": "CC BY 4.0",
@@ -48,10 +49,11 @@ ENERGY_CHARTS = {"name": "Energy-Charts (Fraunhofer ISE)", "dataset": "public_po
 
 TOPICS = [
     Topic("strommix", "Energie", "Strommix: fossiler Anteil",
-          "Anteil fossiler Kraftwerke an der Nettostromerzeugung · Grafik: letzte 7 Tage in GW",
+          "Anteil fossiler Kraftwerke an der öffentlichen Nettostromerzeugung · Vergleich: 30-Tage-Mittel"
+          " · Grafik: letzte 7 Tage in GW",
           "daily", "up", ENERGY_CHARTS, (0, 100), 7, energycharts.strommix, suffix=" %"),
     Topic("strompreis", "Energie", "Strompreis an der Börse",
-          "Day-Ahead-Großhandelspreis, Tagesmittel in €/MWh · Vergleich: 30-Tage-Mittel",
+          "Day-Ahead-Großhandelspreis je Liefertag, Tagesmittel in €/MWh · Vergleich: 30-Tage-Mittel",
           "daily", "up", SMARD, (-500, 1500), 7, strompreis, suffix=" €/MWh"),
     Topic("inflation", "Wirtschaft", "Inflation", "Harmonisierter Verbraucherpreisindex, Veränderung zum Vorjahresmonat",
           "monthly", "up", es_source("prc_hicp_minr"), (-5, 25), 120,
