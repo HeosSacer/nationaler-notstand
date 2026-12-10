@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagebild Deutschland – Nationaler Notstand</title>
+<meta name="description" content="Deutschland in Zahlen: Energie, Wirtschaft, Arbeit, Demografie, Migration und Sicherheit. Echte Daten aus amtlichen Quellen, täglich aktualisiert.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <span class="bar-title">Lagebild Deutschland</span>
+  <span id="stand" class="bar-stand">Stand wird geladen …</span>
+</header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="level-title">
+    <div class="hero-main">
+      <p class="eyebrow" id="level-title">Notstandsstufe</p>
+      <p class="level"><span id="level">–</span> / 5</p>
+      <h1 id="level-text" class="level-text">Daten werden geladen …</h1>
+    </div>
+    <div class="hero-scale">
+      <ol id="scale" class="scale" aria-label="Stufen 1 bis 5">
+        <li>1 Ruhig</li><li>2 Beobachten</li><li>3 Angespannt</li><li>4 Ernst</li><li>5 Notstand</li>
+      </ol>
+      <p class="rule">Regel: Anteil der Themen, die schlechter sind als vor einem Jahr. Bis 20 % ist Stufe 1, über 80 % Stufe 5. Verbesserungen zählen mit.</p>
+    </div>
+  </section>
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">Alle Themen</h2>
+    <div class="scroll">
+      <table id="list" class="list">
+        <thead><tr><th scope="col">Thema</th><th scope="col">Verlauf</th><th scope="col" class="num">Vor 1 Jahr</th><th scope="col" class="num">Aktuell</th><th scope="col">Trend</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  <div id="groups"></div>
+</main>
+<footer class="wrap foot">
+  <p><strong>Alle Zahlen echt.</strong> Jede Grafik nennt ihre Quelle und das Abrufdatum. Überschriften werden aus den Daten berechnet.</p>
+  <p>Quellen: Eurostat (CC BY 4.0) · SMARD/Bundesnetzagentur (CC BY 4.0) · Energy-Charts/Fraunhofer ISE (CC BY 4.0) · Deutsche Rentenversicherung · BKA.</p>
+  <p id="health"></p>
+  <p><a href="https://github.com/HeosSacer/nationaler-notstand">Quellcode auf GitHub</a> · <a href="impressum.html">Impressum</a></p>
+</footer>
+</body>
+</html>
