@@ -85,6 +85,7 @@ def summary(doc):
     comp = doc.get("comparison")
     return {"id": doc["id"], "group": doc["group"], "title": doc["title"], "unit": doc["unit"],
             "suffix": doc.get("suffix", ""), "decimals": doc.get("decimals", 1), "label": doc.get("label"),
+            "source": doc.get("source"),
             "latest": comp["latest"] if comp else (points[-1] if points else None),
             "previous": comp["previous"] if comp else None,
             "direction": comp["direction"] if comp else None,

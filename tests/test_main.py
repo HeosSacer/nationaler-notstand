@@ -45,6 +45,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(index["level"]["level"], 5)
         self.assertEqual(index["healthy"], 1)
         self.assertEqual(self.read("index.json")["topics"][0]["spark"], [["2025", 100.0], ["2026", 120.0]])
+        self.assertEqual(index["topics"][0]["source"]["url"], "https://example.org")  # a missing topic file still shows its source
 
     def test_failure_keeps_old_data(self):
         run(self.out, [topic("a", good)], today=TODAY, now=T1, env={})

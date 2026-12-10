@@ -8,8 +8,12 @@ const ARROW = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const safeUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+const extLink = (url, html) => `<a href="${esc(url)}" rel="noopener" referrerpolicy="no-referrer">${html}</a>`;
 const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, '-');
 const val = (pair, t) => (pair ? `${fmtNum(pair[1], t.decimals ?? 1)}${t.suffix ?? ''}` : '–');
+// The power-mix chart is in GW whatever the topic's headline unit is.
+const STACK = { decimals: 1, suffix: ' GW' };
 const stamp = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
 async function getJSON(path) {
@@ -20,8 +24,9 @@ async function getJSON(path) {
 
 function trend(t) {
   if (!t.direction) return '<span class="dir same">kein Vergleich</span>';
-  const arrow = t.latest[1] > t.previous[1] ? ARROW.up : t.latest[1] < t.previous[1] ? ARROW.down : '';
-  return `<span class="dir ${t.direction}">${t.direction === 'same' ? '' : arrow}${WORDS[t.direction]}</span>`;
+  const dir = Object.hasOwn(WORDS, t.direction) ? t.direction : 'same';
+  const arrow = t.latest?.[1] > t.previous?.[1] ? ARROW.up : t.latest?.[1] < t.previous?.[1] ? ARROW.down : '';
+  return `<span class="dir ${dir}">${dir === 'same' ? '' : arrow}${WORDS[dir]}</span>`;
 }
 
 function renderHero(index) {
@@ -34,6 +39,8 @@ function renderHero(index) {
   document.querySelectorAll('#scale li').forEach((li, i) => {
     li.classList.toggle('on', i + 1 === L.level);
     li.classList.toggle('past', i + 1 < L.level);
+    if (i + 1 === L.level) li.setAttribute('aria-current', 'step');
+    else li.removeAttribute('aria-current');
   });
   document.title = `Notstandsstufe ${L.level}/5 – Lagebild Deutschland`;
   document.getElementById('health').textContent = `${index.healthy} von ${index.topics.length} Quellen aktuell.`;
@@ -47,61 +54,84 @@ function renderList(index) {
     rows.push(`<tr class="grp"><td colspan="5">${esc(g)}</td></tr>`);
     for (const t of topics) {
       const cell = (pair) => (pair ? `${esc(val(pair, t))}<span class="sub">${esc(fmtPeriod(pair[0]))}</span>` : '–');
+      // The year-ago column is hidden on phones, so the current value repeats it as a small line.
+      const ago = t.previous ? `<span class="sub ago">Vor 1 Jahr: ${esc(val(t.previous, t))}</span>` : '';
       rows.push(`<tr>
         <td><a href="#t-${esc(t.id)}">${esc(t.title)}</a>${t.stale ? '<span class="sub">veraltet</span>' : ''}</td>
         <td>${t.spark?.length > 1 ? sparkline(t.spark) : ''}</td>
         <td class="num">${cell(t.previous)}</td>
-        <td class="num cur">${cell(t.latest)}</td>
+        <td class="num cur">${cell(t.latest)}${ago}</td>
         <td>${trend(t)}</td></tr>`);
     }
   }
   document.querySelector('#list tbody').innerHTML = rows.join('');
 }
 
-function table(doc, title) {
-  const lines = doc.series.filter((s) => s.kind !== 'stack');
-  const maps = lines.map((s) => new Map(s.points));
-  const periods = [...new Set(lines.flatMap((s) => s.points.map(([p]) => p)))].sort().reverse().slice(0, 500);
-  const head = lines.map((s) => `<th scope="col">${esc(s.name || title)}</th>`).join('');
-  const body = periods.map((p) => `<tr><td>${esc(fmtPeriod(p))}</td>${maps.map((m) => `<td>${m.has(p) ? esc(fmtNum(m.get(p), doc.decimals ?? 1)) : ''}</td>`).join('')}</tr>`).join('');
+// One row per period, newest first, one column per plotted series; the unit sits in the header.
+function table(columns, decimals, unit) {
+  const maps = columns.map((c) => new Map(c.points));
+  const periods = [...new Set(columns.flatMap((c) => c.points.map(([p]) => p)))].sort().reverse().slice(0, 500);
+  const head = columns.map((c) => `<th scope="col">${esc(unit ? `${c.name} (${unit})` : c.name)}</th>`).join('');
+  const body = periods.map((p) => `<tr><td>${esc(fmtPeriod(p))}</td>${maps.map((m) => `<td>${m.has(p) ? esc(fmtNum(m.get(p), decimals)) : ''}</td>`).join('')}</tr>`).join('');
   return `<details><summary>Tabelle</summary><div class="scroll"><table><thead><tr><th scope="col">Zeitraum</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
 }
 
+// One swatch per drawn series, in the colours charts.js and style.css give the lines.
+function legendItems(stacks, lines) {
+  if (stacks.length) return stacks.map((s, i) => [s.name, `<i style="background:var(--s${i + 1})"></i>`]);
+  const drawn = lines.filter((s) => s.points.length);
+  if (drawn.length < 2) return [];
+  const actual = drawn.filter((s) => s.kind === 'actual');
+  const colors = ['var(--s3)', 'var(--s2)'];
+  return drawn.map((s) => [s.name, s.kind === 'projection' ? '<i class="dash"></i>'
+    : `<i style="background:${actual.length > 1 ? colors[actual.indexOf(s)] ?? 'var(--mut)' : 'var(--ink)'}"></i>`]);
+}
+
+const naBox = (url) => `<div class="na"><span>Daten gerade nicht verfügbar.</span>${url ? extLink(url, 'Zur Quelle') : ''}</div>`;
+
 async function fillCard(t, card) {
+  const path = `data/${encodeURIComponent(t.id)}.json`;
   let doc = null;
   try {
-    doc = await getJSON(`data/${t.id}.json`);
-  } catch {
-    doc = null;
+    doc = await getJSON(path);
+  } catch (err) {
+    console.error(`${path} konnte nicht geladen werden`, err);
   }
   const main = doc?.series?.[0]?.points ?? [];
-  const src = doc?.source ?? {};
+  const src = doc?.source ?? t.source ?? {};
+  const url = safeUrl(src.url);
   const stacks = doc?.series?.filter((s) => s.kind === 'stack') ?? [];
   const lines = doc?.series?.filter((s) => s.kind !== 'stack') ?? [];
-  const actual = lines.filter((s) => s.kind === 'actual');
-  const legendItems = stacks.length ? stacks.map((s, i) => [s.name, `var(--s${i + 1})`])
-    : actual.length > 1 ? actual.map((s, i) => [s.name, i === 0 ? 'var(--s3)' : 'var(--s2)']) : [];
   const badges = [
     doc?.label ? `<span class="badge">${esc(doc.label)}</span>` : '',
     doc?.stale ? '<span class="badge warn">veraltet</span>' : '',
     doc?.error && main.length ? '<span class="badge warn">letzter Abruf fehlgeschlagen</span>' : '',
   ].join('');
   const facts = (doc?.facts ?? []).map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join('');
-  const legend = legendItems.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('');
-  const link = src.url ? `<a href="${esc(src.url)}" rel="noopener">${esc(src.name)}${src.dataset ? ` · ${esc(src.dataset)}` : ''}</a>` : esc(src.name);
+  const legend = legendItems(stacks, lines).map(([n, swatch]) => `<span>${swatch}${esc(n)}</span>`).join('');
+  const label = `${esc(src.name)}${src.dataset ? ` · ${esc(src.dataset)}` : ''}`;
+  const unit = (doc?.suffix ?? '').trim();
+  const tableHtml = stacks.length
+    ? table(stacks, STACK.decimals, STACK.suffix.trim())
+    : table(lines.map((s) => ({ name: s.name || t.title, points: s.points })), doc?.decimals ?? 1, unit);
   card.innerHTML = `<h3>${esc(t.title)}</h3>
     ${doc?.headline ? `<p class="headline">${esc(doc.headline)}</p>` : ''}
     <p class="unit">${esc(t.unit)}</p>
     ${badges ? `<div class="badges">${badges}</div>` : ''}
     ${facts ? `<p class="facts">${facts}</p>` : ''}
     ${legend ? `<div class="legend">${legend}</div>` : ''}
-    ${main.length ? '<div class="fig"></div>' : `<div class="na"><span>Daten gerade nicht verfügbar.</span>${src.url ? `<a href="${esc(src.url)}" rel="noopener">Zur Quelle</a>` : ''}</div>`}
-    ${main.length ? table(doc, t.title) : ''}
-    <p class="src">Quelle: ${link}${src.license ? ` · ${esc(src.license)}` : ''}${doc?.last_ok ? ` · abgerufen ${esc(stamp(doc.last_ok))}` : ''}</p>`;
+    ${main.length ? '<div class="fig"></div>' : naBox(url)}
+    ${main.length ? tableHtml : ''}
+    ${src.name ? `<p class="src">Quelle: ${url ? extLink(url, label) : label}${src.license ? ` · ${esc(src.license)}` : ''}${doc?.last_ok ? ` · abgerufen ${esc(stamp(doc.last_ok))}` : ''}</p>` : ''}`;
   if (!main.length) return;
   const fig = card.querySelector('.fig');
-  if (stacks.length) stackChart(fig, stacks, { decimals: 1, suffix: ' GW' });
-  else lineChart(fig, lines, { decimals: doc.decimals ?? 1, suffix: doc.suffix ?? '' });
+  try {
+    if (stacks.length) stackChart(fig, stacks, STACK);
+    else lineChart(fig, lines, { decimals: doc.decimals ?? 1, suffix: doc.suffix ?? '' });
+  } catch (err) {
+    console.error(`${path}: Grafik konnte nicht gezeichnet werden`, err);
+    fig.outerHTML = naBox(url);
+  }
 }
 
 function renderGroups(index) {
@@ -112,21 +142,31 @@ function renderGroups(index) {
       <div class="grid">${index.topics.filter((t) => t.group === g)
         .map((t) => `<article class="card" id="t-${esc(t.id)}"><h3>${esc(t.title)}</h3></article>`).join('')}</div>
     </section>`).join('');
-  return Promise.all(index.topics.map((t) => fillCard(t, document.getElementById(`t-${t.id}`))));
+  // A card that breaks must not stop the others (or the jump to #hash below).
+  return Promise.all(index.topics.map((t) => fillCard(t, document.getElementById(`t-${t.id}`))
+    .catch((err) => console.error(`Karte ${t.id} konnte nicht aufgebaut werden`, err))));
 }
 
 async function init() {
   let index;
   try {
     index = await getJSON('data/index.json');
-  } catch {
+  } catch (err) {
+    console.error('data/index.json konnte nicht geladen werden', err);
+    document.getElementById('stand').textContent = 'Stand: Daten nicht verfügbar';
     document.getElementById('level-text').textContent = 'Die Daten konnten gerade nicht geladen werden. Bitte später erneut versuchen.';
     return;
   }
   renderHero(index);
   renderList(index);
   await renderGroups(index);
-  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  if (location.hash) {
+    try {
+      document.querySelector(location.hash)?.scrollIntoView();
+    } catch {
+      // a fragment like "#1" is not a valid selector; stay at the top
+    }
+  }
 }
 
 init();
