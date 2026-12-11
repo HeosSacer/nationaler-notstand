@@ -1,0 +1,16 @@
+[Unit]
+Description=Refresh the dashboard checkout in /srv/notstand
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=notstand
+Group=notstand
+EnvironmentFile=-/etc/default/notstand
+ExecStart=/usr/local/bin/notstand-pull
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/notstand
