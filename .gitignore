@@ -1,0 +1,6 @@
+.claude/
+__pycache__/
+*.pyc
+node_modules
+artifacts/
+web/data/*.tmp

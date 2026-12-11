@@ -1,0 +1,41 @@
+name: fetch
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch all topics
+        run: python -m fetch.main --out web/data
+      - name: Warn about failing topics
+        run: |
+          python - <<'EOF'
+          import json
+          for t in json.load(open("web/data/index.json"))["topics"]:
+              if t["error"]:
+                  print(f"::warning::{t['id']}: {t['error']}")
+          EOF
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "data: $(date -u +%F)"
+          git pull --rebase -X theirs origin master
+          git push origin HEAD:master
