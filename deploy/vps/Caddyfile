@@ -1,0 +1,23 @@
+# Installed to /etc/caddy/Caddyfile by setup.sh, which replaces __DOMAIN__.
+# Caddy gets and renews the HTTPS certificate itself (Let's Encrypt); ports 80 and 443 must be open.
+__DOMAIN__ {
+	root * /srv/notstand/web
+	file_server
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		# Everything is served from this site. Inline styles are allowed because the chart
+		# legends colour their swatches with style attributes.
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		-Server
+	}
+
+	# The data changes once a day; HTML/JS/CSS revalidate with every visit.
+	@data path /data/*
+	header @data Cache-Control "public, max-age=300"
+	@code path / *.html *.js *.css
+	header @code Cache-Control "no-cache"
+}
